@@ -1,3 +1,4 @@
+use rpassword::read_password;
 use std::io::{self, Write};
 
 mod ai_chat;
@@ -12,8 +13,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     let api_key = std::env::var("API_KEY").unwrap_or_else(|_| {
         print!("Enter your api key:");
         io::stdout().flush().unwrap();
-        let mut input = String::new();
-        io::stdin().read_line(&mut input).unwrap();
+        let mut input = read_password().unwrap();
         input.trim().to_string()
     });
     let model = std::env::var("MODEL").unwrap_or_else(|_| "gemini-1.5-flash".to_string());
