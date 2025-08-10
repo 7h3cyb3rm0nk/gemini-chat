@@ -52,8 +52,8 @@ pub enum FinishReason {
 }
 
 pub struct Message {
-    role: String,
-    content: String,
+    pub role: String,
+    pub content: String,
 }
 
 #[derive(Serialize)]
@@ -84,7 +84,7 @@ impl AIClient {
         }
     }
 
-    pub fn convert_to_contents(&self, messages: &[Message]) -> Vec<Content> {
+    fn convert_to_contents(&self, messages: &[Message]) -> Vec<Content> {
         messages
             .iter()
             .map(|msg| Content {
@@ -99,7 +99,7 @@ impl AIClient {
     pub async fn send_message(
         &self,
         messages: &[Message],
-    ) -> Result<Vec<String>, Box<dyn std::error::Error>> {
+    ) -> Result<String, Box<dyn std::error::Error>> {
         let contents = self.convert_to_contents(messages);
 
         let request_body = GenerateContentRequest {
@@ -135,7 +135,7 @@ impl AIClient {
                     .iter()
                     .map(|part| part.text.clone())
                     .collect();
-                Ok(response_vec)
+                Ok(response_vec.join("\n").to_owned())
             } else {
                 Err("Ai failed to respond".into())
             }
@@ -145,11 +145,11 @@ impl AIClient {
             //try deserializing the error to ApiError
             //todo
 
-            if let Ok(api_error) = unimplemented!() {
-                unimplemented!();
-            } else {
-                Err(format!("Api Error: {}", error_text).into())
-            }
+            // if let Ok(api_error) = unimplemented!() {
+            //     unimplemented!();
+            // } else {
+            Err(format!("Api Error: {}", error_text).into())
+            // }
         }
     }
 }
