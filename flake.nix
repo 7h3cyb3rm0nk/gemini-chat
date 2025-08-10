@@ -14,11 +14,13 @@
             cargo
             openssl
             pkg-config
+            clippy
           ];
           
           shellHook = ''
             export OPENSSL_DIR="${pkgs.openssl.dev}"
             export OPENSSL_LIB_DIR="${pkgs.openssl.out}/lib"
+            export PKG_CONFIG_PATH="${pkgs.openssl.dev}/lib/pkgconfig"
           '';
         };
       });

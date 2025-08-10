@@ -4,13 +4,13 @@ use serde::{Deserialize, Serialize};
 #[derive(Serialize)]
 pub struct GenerateContentRequest {
     pub contents: Vec<Content>,
-    #[serde(rename = "systemInstruction")]
+    // #[serde(rename = "systemInstruction")]
     // pub system_instruction: Content,
     #[serde(rename = "generationConfig")]
     pub generation_config: GenerationConfig,
 }
 
-#[derive(Serialize)]
+#[derive(Serialize, Deserialize)]
 pub struct Content {
     parts: Vec<Part>,
     role: String,
@@ -30,7 +30,7 @@ pub struct GenerateContentResponse {
 pub struct Candidate {
     pub content: Content,
     #[serde(rename = "finishReason")]
-    pub finishReason: Option<FinishReason>,
+    pub finish_reason: Option<FinishReason>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -64,13 +64,15 @@ pub struct GenerationConfig {
     #[serde(rename = "topP")]
     top_p: f32,
     #[serde(rename = "topK")]
-    top_k: u32
+    top_k: u32,
 }
 pub struct AIClient {
     client: reqwest::Client,
     api_key: String,
     model: String,
 }
+
+pub struct ApiError {}
 impl AIClient {
     pub fn new(api_key: String, model: String) -> Self {
         let client = reqwest::Client::new();
@@ -87,14 +89,17 @@ impl AIClient {
             .iter()
             .map(|msg| Content {
                 parts: vec![Part {
-                    msg.content.clone(),
+                    text: msg.content.clone(),
                 }],
                 role: msg.role.clone(),
             })
             .collect()
     }
 
-    pub async fn send_message(&self, messages: &[Message]) -> Result<Vec<String>, Box<dyn std::error::Error> {
+    pub async fn send_message(
+        &self,
+        messages: &[Message],
+    ) -> Result<Vec<String>, Box<dyn std::error::Error>> {
         let contents = self.convert_to_contents(messages);
 
         let request_body = GenerateContentRequest {
@@ -104,13 +109,13 @@ impl AIClient {
                 temperature: 0.7,
                 top_p: 0.95,
                 top_k: 40,
-
             },
         };
 
-
-        let url = format!("https://generativelanguage.googleapis.com/v1beta/models/{}:generateContent", 
-            self.model);
+        let url = format!(
+            "https://generativelanguage.googleapis.com/v1beta/models/{}:generateContent",
+            self.model
+        );
 
         let response = self
             .client
@@ -121,30 +126,28 @@ impl AIClient {
             .send()
             .await?;
 
-
         if response.status().is_success() {
             let generate_content_response: GenerateContentResponse = response.json().await?;
             if let Some(candidate) = generate_content_response.candidates.first() {
-
-                // response parsing logic
-                 unimplemented!();
-            }
-            else {
+                let response_vec: Vec<String> = candidate
+                    .content
+                    .parts
+                    .iter()
+                    .map(|part| part.text.clone())
+                    .collect();
+                Ok(response_vec)
+            } else {
                 Err("Ai failed to respond".into())
             }
-        }
-        else {
+        } else {
             let error_text = response.text().await?;
 
-            if let Ok(api_error) = serde_json::from_str::<ApiError>(&errot_text) {
-                Err(format!(
-                        "Api Error ({}): {} - {}",
-                        api_error.error.code,
-                        api_error.error.status,
-                        api_error.error.message,
-                ).into())
-            }
-            else {
+            //try deserializing the error to ApiError
+            //todo
+
+            if let Ok(api_error) = unimplemented!() {
+                unimplemented!();
+            } else {
                 Err(format!("Api Error: {}", error_text).into())
             }
         }
