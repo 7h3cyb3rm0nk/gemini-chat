@@ -1,0 +1,152 @@
+use reqwest;
+use serde::{Deserialize, Serialize};
+
+#[derive(Serialize)]
+pub struct GenerateContentRequest {
+    pub contents: Vec<Content>,
+    #[serde(rename = "systemInstruction")]
+    // pub system_instruction: Content,
+    #[serde(rename = "generationConfig")]
+    pub generation_config: GenerationConfig,
+}
+
+#[derive(Serialize)]
+pub struct Content {
+    parts: Vec<Part>,
+    role: String,
+}
+
+#[derive(Serialize, Deserialize)]
+pub struct Part {
+    pub text: String,
+}
+
+#[derive(Deserialize)]
+pub struct GenerateContentResponse {
+    pub candidates: Vec<Candidate>,
+}
+
+#[derive(Deserialize)]
+pub struct Candidate {
+    pub content: Content,
+    #[serde(rename = "finishReason")]
+    pub finishReason: Option<FinishReason>,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "SCREAMING_SNAKE_CASE")]
+pub enum FinishReason {
+    FinishReasonUnspecified,
+    Stop,
+    MaxTokens,
+    Safety,
+    Recitations,
+    Language,
+    Other,
+    Blocklist,
+    ProhibitedContent,
+    Spii,
+    MalformedFunctionCall,
+    ImageSafety,
+    UnexpectedToolCall,
+}
+
+pub struct Message {
+    role: String,
+    content: String,
+}
+
+#[derive(Serialize)]
+pub struct GenerationConfig {
+    #[serde(rename = "maxOutputTokens")]
+    max_output_tokens: u32,
+    temperature: f32,
+    #[serde(rename = "topP")]
+    top_p: f32,
+    #[serde(rename = "topK")]
+    top_k: u32
+}
+pub struct AIClient {
+    client: reqwest::Client,
+    api_key: String,
+    model: String,
+}
+impl AIClient {
+    pub fn new(api_key: String, model: String) -> Self {
+        let client = reqwest::Client::new();
+
+        Self {
+            client,
+            api_key,
+            model,
+        }
+    }
+
+    pub fn convert_to_contents(&self, messages: &[Message]) -> Vec<Content> {
+        messages
+            .iter()
+            .map(|msg| Content {
+                parts: vec![Part {
+                    msg.content.clone(),
+                }],
+                role: msg.role.clone(),
+            })
+            .collect()
+    }
+
+    pub async fn send_message(&self, messages: &[Message]) -> Result<Vec<String>, Box<dyn std::error::Error> {
+        let contents = self.convert_to_contents(messages);
+
+        let request_body = GenerateContentRequest {
+            contents,
+            generation_config: GenerationConfig {
+                max_output_tokens: 10000,
+                temperature: 0.7,
+                top_p: 0.95,
+                top_k: 40,
+
+            },
+        };
+
+
+        let url = format!("https://generativelanguage.googleapis.com/v1beta/models/{}:generateContent", 
+            self.model);
+
+        let response = self
+            .client
+            .post(&url)
+            .header("Content-Type", "application/json")
+            .header("x-goog-api-key", &self.api_key)
+            .json(&request_body)
+            .send()
+            .await?;
+
+
+        if response.status().is_success() {
+            let generate_content_response: GenerateContentResponse = response.json().await?;
+            if let Some(candidate) = generate_content_response.candidates.first() {
+
+                // response parsing logic
+                 unimplemented!();
+            }
+            else {
+                Err("Ai failed to respond".into())
+            }
+        }
+        else {
+            let error_text = response.text().await?;
+
+            if let Ok(api_error) = serde_json::from_str::<ApiError>(&errot_text) {
+                Err(format!(
+                        "Api Error ({}): {} - {}",
+                        api_error.error.code,
+                        api_error.error.status,
+                        api_error.error.message,
+                ).into())
+            }
+            else {
+                Err(format!("Api Error: {}", error_text).into())
+            }
+        }
+    }
+}
